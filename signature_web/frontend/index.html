@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Signature Verification</title>
+
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --accent-grad: linear-gradient(90deg,#4facfe,#00f2fe);
+      --accent:#4facfe;
+      --muted:#6b7280;
+      --ok:#1b7a2b;
+      --bad:#c62828;
+      --box-shadow: 0 6px 24px rgba(15,23,42,0.08);
+    }
+    body{
+      margin:0;
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:#0f172a;
+    }
+
+    /* Header */
+    .hero{
+      background: var(--accent-grad);
+      padding:44px 20px;
+      text-align:center;
+      color:white;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+    .hero h1{ margin:0; font-size:34px; letter-spacing:-0.4px; font-weight:800;}
+    .hero p{ margin:6px 0 0; opacity:0.92; }
+
+    /* Container */
+    .wrap{ max-width:980px; margin:30px auto; padding:22px; }
+
+    .panel{
+      background:var(--card); border-radius:12px; box-shadow:var(--box-shadow); padding:22px;
+    }
+
+    .row{ display:flex; gap:20px; align-items:flex-start; }
+    .col{ flex:1; }
+
+    label { display:block; font-weight:600; margin-bottom:8px; color:#0f172a; }
+    input[type=file] { display:block; }
+
+    .preview {
+      margin-top:12px;
+      height:120px;
+      border-radius:8px;
+      border:1px solid #eef2f7;
+      display:flex; align-items:center; justify-content:center;
+      background:#fbfeff; overflow:hidden;
+    }
+    .preview img{ max-height:100%; max-width:100%; object-fit:contain; }
+
+    .controls { margin-top:18px; display:flex; gap:12px; justify-content:flex-start; align-items:center; }
+    .btn {
+      padding:10px 18px; border-radius:10px; border:none; cursor:pointer;
+      font-weight:700; color:white; background: linear-gradient(90deg,#0b75d1,#0062a3);
+      box-shadow: 0 8px 18px rgba(11,117,209,0.12);
+    }
+    .btn:disabled { opacity:0.6; cursor:not-allowed; box-shadow:none; }
+
+    .secondary {
+      background:transparent; color:var(--muted); border:1px solid #e6eef8; padding:9px 14px; border-radius:8px;
+    }
+
+    /* Result card */
+    .result-wrap{ margin-top:28px; display:flex; gap:18px; align-items:stretch; }
+    .result-card{ flex:1; background:#fff; border-radius:12px; padding:18px; box-shadow:var(--box-shadow); display:flex; align-items:center; gap:18px; }
+    .badge { width:10px; height:100%; border-radius:8px; }
+    .result-content{ flex:1; }
+    .result-title{ font-size:13px; color:var(--muted); margin:0 0 6px; font-weight:700; letter-spacing:0.6px; }
+    .decision-row{ display:flex; align-items:center; gap:16px; }
+    .decision { font-size:20px; font-weight:800; letter-spacing:0.6px; }
+    .meta { display:flex; gap:12px; margin-top:10px; }
+    .meta .box { padding:8px 12px; border-radius:8px; background:#fbfdff; border:1px solid #eef2f7; font-weight:700; color:#0f172a; min-width:120px; text-align:center; }
+
+    .ok { color:var(--ok); background:linear-gradient(90deg,#dff6e8,#f6fffa); border-left:6px solid var(--ok); }
+    .fail { color:var(--bad); background:linear-gradient(90deg,#ffe9ea,#fff8f8); border-left:6px solid var(--bad); }
+
+    /* small screen */
+    @media (max-width:820px){
+      .row{ flex-direction:column; }
+      .result-wrap{ flex-direction:column; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <h1>Signature Verifier</h1>
+    <p>Compare two signatures — get a clear authenticity result</p>
+  </header>
+
+  <main class="wrap">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:220px;">
+          <h2 style="margin:0 0 6px; font-size:20px;">Upload signatures</h2>
+          <div style="color:var(--muted); font-size:14px;">Provide a genuine reference and the signature to verify.</div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:18px;">
+        <div class="col">
+          <label for="refFile">Reference image</label>
+          <input id="refFile" type="file" accept="image/*">
+          <div id="refPreview" class="preview"></div>
+        </div>
+
+        <div class="col">
+          <label for="qryFile">Query image</label>
+          <input id="qryFile" type="file" accept="image/*">
+          <div id="qryPreview" class="preview"></div>
+        </div>
+      </div>
+
+      <div class="controls" style="margin-top:18px;">
+        <button id="verifyBtn" class="btn" onclick="verifySignature()">Verify</button>
+        <button class="secondary" onclick="clearAll()">Clear</button>
+      </div>
+
+      <!-- Result area -->
+      <div class="result-wrap" id="resultWrap" style="display:none;">
+        <div id="resultCard" class="result-card">
+          <div id="resultBadge" class="badge" style="background:var(--accent);"></div>
+          <div class="result-content">
+            <div class="result-title">Result</div>
+
+            <div class="decision-row">
+              <div class="decision" id="decisionText">—</div>
+              <div style="margin-left:auto; text-align:right;">
+                <div style="font-size:12px; color:var(--muted)">Distance</div>
+                <div id="distanceBox" style="font-weight:800; font-size:18px">—</div>
+              </div>
+            </div>
+
+            <div class="meta" style="margin-top:14px;">
+              <div class="box" id="thresholdBox">Threshold —</div>
+              <div style="flex:1"></div>
+            </div>
+
+            <div id="professionalMsg" style="margin-top:12px; color:#374151; font-weight:600;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+<script>
+/*
+  - Uses relative API path "/api/verify". If your backend is on a different origin,
+    change API_URL accordingly (e.g. "http://localhost:5000/api/verify").
+  - Preloads a sample reference image using the uploaded file path (as requested).
+*/
+const API_URL = "/api/verify";
+const SAMPLE_IMAGE_URL = "/mnt/data/93489058-4880-4c06-8b1f-32e2c5e7c132.png"; // sample uploaded file path
+
+const refInput = document.getElementById('refFile');
+const qryInput = document.getElementById('qryFile');
+const refPreview = document.getElementById('refPreview');
+const qryPreview = document.getElementById('qryPreview');
+const verifyBtn = document.getElementById('verifyBtn');
+
+const resultWrap = document.getElementById('resultWrap');
+const resultBadge = document.getElementById('resultBadge');
+const decisionText = document.getElementById('decisionText');
+const distanceBox = document.getElementById('distanceBox');
+const thresholdBox = document.getElementById('thresholdBox');
+const professionalMsg = document.getElementById('professionalMsg');
+
+// Preview helpers
+refInput.addEventListener('change', e => previewFile(e.target.files[0], refPreview));
+qryInput.addEventListener('change', e => previewFile(e.target.files[0], qryPreview));
+
+function previewFile(file, container) {
+  if (!file) { container.innerHTML = 'No file selected'; return; }
+  const url = URL.createObjectURL(file);
+  container.innerHTML = `<img src="${url}" alt="preview">`;
+}
+
+// Try to preload the sample reference image (if accessible in your environment)
+(function preloadSample(){
+  if (!SAMPLE_IMAGE_URL) return;
+  const img = new Image();
+  img.onload = () => { refPreview.innerHTML = ''; refPreview.appendChild(img); };
+  img.onerror = () => { refPreview.innerHTML = 'No reference selected'; };
+  img.src = SAMPLE_IMAGE_URL;
+})();
+
+// Button state helpers
+function setBusy(state) {
+  if (state) {
+    verifyBtn.disabled = true;
+    verifyBtn.textContent = "Verifying…";
+  } else {
+    verifyBtn.disabled = false;
+    verifyBtn.textContent = "Verify";
+  }
+}
+
+// Convert label to professional message
+function professionalSentence(label) {
+  if (label === "REAL") return "The query signature is consistent with the reference — likely genuine.";
+  return "The query signature is inconsistent with the reference — likely forged.";
+}
+
+// Main verify function
+async function verifySignature() {
+  setBusy(true);
+  resultWrap.style.display = 'none';
+
+  try {
+    const refFile = refInput.files[0] || null;
+    const qryFile = qryInput.files[0] || null;
+
+    if (!refFile || !qryFile) {
+      // If sample preview exists and no files selected, try using sample as reference
+      if (!refFile && refPreview.querySelector('img')) {
+        // Can't send a local file path from browser; instruct user to choose files
+        alert("Please choose both reference and query image files (the sample preview is for demonstration).");
+        setBusy(false);
+        return;
+      }
+      alert("Please select both reference and query images.");
+      setBusy(false);
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('ref', refFile);
+    fd.append('query', qryFile);
+
+    const resp = await fetch(API_URL, { method: 'POST', body: fd });
+    if (!resp.ok) {
+      const json = await resp.json().catch(()=>null);
+      const err = json && json.error ? json.error : `Server responded with ${resp.status}`;
+      throw new Error(err);
+    }
+    const json = await resp.json();
+
+    // Display results in the styled card
+    const isReal = (json.label && json.label === "REAL") || (Number(json.distance) <= Number(json.threshold));
+    // Badge color & card style
+    if (isReal) {
+      resultBadge.style.background = "linear-gradient(180deg,#12b76a,#0b8b4a)";
+      decisionText.textContent = "REAL";
+      decisionText.style.color = "var(--ok)";
+      decisionText.className = "decision";
+    } else {
+      resultBadge.style.background = "linear-gradient(180deg,#ef4444,#b91c1c)";
+      decisionText.textContent = "FAKE";
+      decisionText.style.color = "var(--bad)";
+      decisionText.className = "decision";
+    }
+
+    distanceBox.textContent = Number(json.distance).toFixed(6);
+    thresholdBox.textContent = "Threshold: " + Number(json.threshold).toFixed(6);
+    professionalMsg.textContent = professionalSentence(isReal ? "REAL" : "FAKE");
+
+    // show card
+    resultWrap.style.display = 'flex';
+
+  } catch (err) {
+    // show error in the result area elegantly
+    resultBadge.style.background = "linear-gradient(180deg,#f59e0b,#b45309)";
+    decisionText.textContent = "Error";
+    decisionText.style.color = "#b45309";
+    distanceBox.textContent = "—";
+    thresholdBox.textContent = "—";
+    professionalMsg.textContent = err.message || String(err);
+    resultWrap.style.display = 'flex';
+  } finally {
+    setBusy(false);
+  }
+}
+
+function clearAll(){
+  refInput.value = "";
+  qryInput.value = "";
+  refPreview.innerHTML = "No reference selected";
+  qryPreview.innerHTML = "No query selected";
+  resultWrap.style.display = 'none';
+  decisionText.textContent = "—";
+  distanceBox.textContent = "—";
+  thresholdBox.textContent = "Threshold —";
+  professionalMsg.textContent = "";
+}
+</script>
+
+</body>
+</html>
